@@ -6,7 +6,8 @@ from pathlib import Path
 
 from project_paths import PROJECT_ROOT
 
-BATCHES = ('continuous_001', 'continuous_002', 'cone_holdout_001')
+BATCHES = ('continuous_001', 'continuous_002', 'cone_holdout_001', 'size_filter_holdout_001',
+           'local_search_holdout_001')
 
 
 def restore(batch):

@@ -1,0 +1,15 @@
+{
+  "method": "Spot-checked individual frames from the provider label gap before inference, between the ball exiting and returning at the upper edge. Only the reviewed frames are scored as absent.",
+  "clips": {
+    "SNMOT-123": {
+      "not_visible_frames": [
+        29,
+        37,
+        45,
+        53,
+        69
+      ]
+    }
+  },
+  "source_manifest_sha256": "f01ab50d1a028344e16900235f52f5cc2f8f099ce09a33a2e19f0cb8759724cd"
+}

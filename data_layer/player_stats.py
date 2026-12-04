@@ -50,6 +50,13 @@ def _successful_duel(event: dict[str, Any]) -> bool:
     return outcome in {"Won", "Success In Play", "Success"}
 
 
+def _successful_interception(event: dict[str, Any]) -> bool:
+    """Count only confirmed positive outcomes in the event provider's data."""
+    detail = event.get("interception")
+    outcome = _name(detail.get("outcome")) if isinstance(detail, dict) else None
+    return outcome in {"Won", "Success", "Success In Play", "Success Out"}
+
+
 def _add_event_count(stats: dict[str, Any], event_type: str) -> None:
     column = f"event_{_slug(event_type)}_count"
     stats[column] = stats.get(column, 0) + 1
@@ -250,8 +257,7 @@ def load_player_stats(file_path: str | Path) -> pd.DataFrame:
                     stats["tackles_won"] += 1
         elif event_type == "Interception":
             stats["interceptions"] += 1
-            outcome = _name(event.get("interception", {}).get("outcome"))
-            if outcome not in {"Lost Out", "Lost"}:
+            if _successful_interception(event):
                 stats["interceptions_won"] += 1
                 stats["defensive_actions_successful"] += 1
         elif event_type == "Clearance":

@@ -1,6 +1,7 @@
 """Source-window checks and an explicit gate before experimental possession work."""
 
 from pathlib import Path
+import hashlib
 
 
 def validate_cache(metadata, video, start_frame, max_frames):
@@ -9,6 +10,15 @@ def validate_cache(metadata, video, start_frame, max_frames):
     if (Path(metadata['source']).resolve()!=Path(video).resolve()
             or start_frame<cached_start or start_frame+max_frames>cached_end):
         raise ValueError('Cached player tracks must match the source and requested original-frame interval')
+    expected_hash = metadata.get('source_sha256')
+    if expected_hash is not None:
+        try:
+            with Path(video).open('rb') as source:
+                source_hash = hashlib.file_digest(source, 'sha256').hexdigest()
+        except OSError as error:
+            raise ValueError('Cached player source is unavailable for hash verification') from error
+        if source_hash != expected_hash:
+            raise ValueError('Cached player source hash mismatch')
 
 
 def validation_gate(ball, players):

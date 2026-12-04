@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const canvas = $('canvas'), ctx = canvas.getContext('2d'), photo = new Image();
-let manifest, annotations = {}, index = 0, drawing = null, ready = false, storageKey;
+let manifest, annotations = {}, index = 0, drawing = null, ready = false, storageKey, showReference = false;
 const names = {pending:'غير مراجعة', visible:'الكرة محددة', not_visible:'الكرة غير ظاهرة بالتأكيد', uncertain:'غير متأكد — مستبعدة'};
 function progress() {
   const values = Object.values(annotations);
@@ -17,11 +17,25 @@ function resize() {
   canvas.style.width = Math.round(width * Number($('zoom').value)) + 'px';
   canvas.style.height = 'auto';
 }
+function reviewHint(frame) {
+  return frame.reference_bbox || frame.distractor_candidate_bbox;
+}
 function paint(boxOverride) {
   if (!ready) return;
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.drawImage(photo,0,0);
   const box = boxOverride || annotations[manifest.frames[index].id]?.bbox;
+  const frame = manifest.frames[index];
+  const reference = reviewHint(frame);
+  if (showReference && reference && !boxOverride) {
+    const [x1,y1,x2,y2] = reference;
+    ctx.save();
+    ctx.strokeStyle = frame.reference_bbox ? '#ffc45c' : '#53d6e8';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4,3]);
+    ctx.strokeRect(x1,y1,x2-x1,y2-y1);
+    ctx.restore();
+  }
   if (box) {
     const [x1,y1,x2,y2] = box;
     ctx.strokeStyle = '#00ff97';ctx.lineWidth = 3;
@@ -34,13 +48,17 @@ function updateInfo() {
   const frame = manifest.frames[index];
   $('position').textContent = `${index+1} / ${manifest.frames.length}`;
   $('jump').value = index+1;
+  $('reference').hidden = !reviewHint(frame);
+  const hintLabel = frame.reference_bbox ? 'علامة المصدر' : 'كشف YOLO للمراجعة';
+  $('reference').textContent = (showReference ? 'إخفاء ' : 'إظهار ') + hintLabel;
+  $('accept-reference').hidden = !showReference || !frame.reference_bbox;
   $('info').textContent = `فريم ${frame.source_frame} | ثانية ${frame.time_seconds} | ${names[annotations[frame.id]?.status || 'pending']}`;
   $('prev').disabled = index === 0;$('next').disabled = index === manifest.frames.length-1;
   progress();
 }
 function show(i) {
   index = Math.max(0,Math.min(manifest.frames.length-1,i));
-  ready = false; drawing = null;
+  ready = false; drawing = null; showReference = false;
   ctx.clearRect(0,0,canvas.width,canvas.height);
   photo.src = manifest.frames[index].image;
   updateInfo();
@@ -64,6 +82,30 @@ canvas.addEventListener('pointercancel',()=>{drawing=null;paint();});
 function setStatus(status) {if(!manifest)return;annotations[manifest.frames[index].id]={status,bbox:null};save();paint();updateInfo();}
 $('negative').onclick=()=>setStatus('not_visible');$('uncertain').onclick=()=>setStatus('uncertain');
 $('clear').onclick=()=>{delete annotations[manifest.frames[index].id];save();paint();updateInfo();};
+$('reference').onclick=()=>{
+  if (!ready) return;
+  const hint = reviewHint(manifest.frames[index]);
+  if (!hint) return;
+  showReference = !showReference;
+  paint();
+  updateInfo();
+  if (showReference) {
+    const [x1,y1,x2,y2] = hint;
+    const viewport = $('viewport');
+    viewport.scrollLeft = ((x1+x2)/2/canvas.width)*canvas.clientWidth - viewport.clientWidth/2;
+    viewport.scrollTop = ((y1+y2)/2/canvas.height)*canvas.clientHeight - viewport.clientHeight/2;
+  }
+};
+$('accept-reference').onclick=()=>{
+  if (!ready || !showReference) return;
+  const frame = manifest.frames[index];
+  if (!frame.reference_bbox) return;
+  annotations[frame.id] = {status:'visible',bbox:frame.reference_bbox.slice()};
+  showReference = false;
+  save();
+  paint();
+  updateInfo();
+};
 $('prev').onclick=()=>show(index-1);$('next').onclick=()=>show(index+1);
 $('go').onclick=()=>{const n=Number($('jump').value);if(Number.isInteger(n))show(n-1);};
 $('unreviewed').onclick=()=>{const i=manifest.frames.findIndex(f=>!annotations[f.id] || annotations[f.id].status==='pending');if(i>=0)show(i);else alert('كل الصور تمت مراجعتها. نزّل العلامات للاحتفاظ بنسخة.');};

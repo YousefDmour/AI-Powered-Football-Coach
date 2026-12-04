@@ -17,16 +17,20 @@ if __package__ in {None, ""}:
 from project_paths import DEFAULT_MODEL, SAMPLE_VIDEO, VISION_OUTPUT_DIR
 
 
-def build_tracker_config(tracker: str, track_buffer: int | None, out_dir: Path) -> str:
+def build_tracker_config(tracker: str, track_buffer: int | None, out_dir: Path, overrides=None) -> str:
     """Return a tracker yaml path. If track_buffer is given, write a modified copy
     of ultralytics' packaged config; otherwise use the packaged config name."""
-    if track_buffer is None:
+    if track_buffer is None and not overrides:
         return f"{tracker}.yaml"
     base = ROOT / "cfg" / "trackers" / f"{tracker}.yaml"
     with base.open("r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
-    cfg["track_buffer"] = track_buffer
-    custom = out_dir / f"{tracker}_buffer{track_buffer}.yaml"
+    if overrides:
+        if set(overrides)-set(cfg):raise ValueError('Unknown tracker override keys')
+        cfg.update(overrides)
+    if track_buffer is not None:cfg["track_buffer"] = track_buffer
+    suffix = '_custom' if overrides else ''
+    custom = out_dir / f"{tracker}_buffer{track_buffer}{suffix}.yaml"
     with custom.open("w", encoding="utf-8") as f:
         yaml.safe_dump(cfg, f)
     return str(custom)

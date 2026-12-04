@@ -3,6 +3,7 @@ import csv
 import hashlib
 import json
 import math
+from pathlib import Path
 import zipfile
 
 import cv2
@@ -78,7 +79,7 @@ def scout():
     print('Scout images',len(jobs),'from',len(clips),'clips',flush=True)
 
 
-def fetch_window(sequence,start,count):
+def fetch_window(sequence,start,count,output_root=ROOT):
     data=json.loads((ROOT/'scout.json').read_text())
     clip=next(c for c in data['clips'] if c['sequence']==sequence)
     if not 1<=start<=start+count-1<=clip['length']:
@@ -100,10 +101,10 @@ def fetch_window(sequence,start,count):
                        'sha256':hashlib.sha256(sample).hexdigest()}
     with concurrent.futures.ThreadPoolExecutor(max_workers=14) as pool:
         frames=list(pool.map(fetch,indices.items()))
-    output=ROOT/'source_manifest.json'
+    output=output_root/'source_manifest.json'
     if output.exists():raise FileExistsError(output)
-    (ROOT/'source'/sequence).mkdir(parents=True)
-    for sample,r in frames:(ROOT/r['image']).write_bytes(sample)
+    (output_root/'source'/sequence).mkdir(parents=True)
+    for sample,r in frames:(output_root/r['image']).write_bytes(sample)
     fields={k:v for k,v in clip.items() if k not in ('boxes','gaps')}
     fields['frames']=[r for _,r in frames]
     output.write_text(json.dumps({'dataset':DATASET,'revision':REVISION,
@@ -116,8 +117,9 @@ if __name__=='__main__':
     import argparse
     p=argparse.ArgumentParser()
     p.add_argument('--window',nargs=3,metavar=('SEQUENCE','START','COUNT'))
+    p.add_argument('--output', type=Path, default=ROOT, help='Destination for a selected window')
     args=p.parse_args()
     if args.window:
         s,a,n=args.window
-        fetch_window(s,int(a),int(n))
+        fetch_window(s,int(a),int(n),args.output)
     else:scout()

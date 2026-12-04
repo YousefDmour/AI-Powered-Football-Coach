@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>خط التماس — إحصائيات من الفيديو</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/vision.js" defer></script>
+</head>
+<body>
+<aside class="sidebar">
+  <a class="brand" href="/"><span class="brand-icon">↗</span><span>خط التماس<small>FOOTBALL INTELLIGENCE</small></span></a>
+  <div class="workspace">مساحة المدرب</div>
+  <a class="nav-link" href="/">محاكاة أحداث المباراة</a>
+  <div class="nav-active" aria-current="page"><span>◉</span> إحصائيات من الفيديو</div>
+</aside>
+<main>
+  <header><div><div class="eyebrow">VIDEO ANALYSIS</div><h1>إحصائيات من الفيديو</h1><p>اللاعبون الظاهرون وموقع الكرة مع تقدّم المقطع.</p></div></header>
+  <div class="notice"><span class="notice-label">فيديو معالَج مسبقًا</span><span>العدادات تتغيّر مع الإطار المعروض. التصنيف تقدير من لون القميص في هذا المقطع.</span></div>
+  <p id="vision-error" class="error" role="alert" hidden></p>
+  <div class="vision-grid">
+    <section class="panel vision-panel" aria-label="فيديو التتبّع">
+      <video id="vision-video" controls muted playsinline preload="metadata" aria-label="مقطع تتبّع اللاعبين والكرة"></video>
+      <p id="vision-position" class="footnote">جارٍ تحميل المقطع…</p>
+      <label for="vision-seek">انتقل إلى ثانية في المقطع</label>
+      <input id="vision-seek" type="range" min="0" max="1" step="0.04" value="0" aria-label="موضع مراجعة السيطرة">
+      <button id="vision-export" type="button" disabled>تنزيل التحليل حتى الإطار الحالي</button>
+      <section class="quality-report" aria-labelledby="quality-heading">
+        <div class="eyebrow">OFFLINE QUALITY &amp; PERFORMANCE</div>
+        <h2 id="quality-heading">الجودة وزمن المعالجة</h2>
+        <p class="footnote">تقرير للمقطع كاملًا بعد المعالجة، مستقل عن الإطار المعروض. لا تُضاف نتائج المراجعة الكاملة إلى تنزيل التحليل الجزئي.</p>
+        <p id="quality-status" role="status">جارٍ التحقق من تقرير الجودة…</p>
+        <dl id="quality-readings" class="vision-readings" hidden>
+          <div><dt>مدة المقطع ومعدل تصوير المصدر</dt><dd id="quality-source">—</dd></div>
+          <div><dt>زمن المعالجة الفعلي من البداية للنهاية</dt><dd id="quality-wall">—</dd></div>
+          <div><dt>سرعة المعالجة الفعلية</dt><dd id="quality-throughput">—</dd></div>
+          <div><dt>زمن المعالجة ÷ مدة المقطع</dt><dd id="quality-factor">—</dd></div>
+          <div><dt>تغطية رصد الكرة في المقطع</dt><dd id="quality-ball-coverage">—</dd></div>
+          <div><dt>تغطية السيطرة المرئية في المقطع</dt><dd id="quality-control-coverage">—</dd></div>
+          <div><dt>كرة مفقودة / موقع خاطئ في العينة المراجَعة</dt><dd id="quality-ball-errors">—</dd></div>
+          <div><dt>دقة اللاعب المسيطر في العينة المراجَعة</dt><dd id="quality-controller">—</dd></div>
+          <div><dt>إسناد خاطئ عند عدم وجود مسيطر في العينة</dt><dd id="quality-no-controller">—</dd></div>
+        </dl>
+        <p id="quality-review-note" class="footnote"></p>
+        <p class="footnote">تغطية الرصد ليست دقة. زمن المعالجة يشمل القراءة والنماذج والتتبّع والرسم وتجهيز الحزمة، ويستثني التنزيل والمراجعة وتشغيل الفيديو في المتصفح. قياس السيطرة المرئية لا يثبت الاستحواذ الرسمي.</p>
+      </section>
+    </section>
+    <section class="panel vision-panel" aria-labelledby="vision-heading">
+      <div class="eyebrow">FRAME SNAPSHOT</div>
+      <h2 id="vision-heading">الإطار الحالي</h2>
+      <dl class="vision-readings">
+        <div><dt>الفريق بالقميص الداكن</dt><dd id="team-a">—</dd></div>
+        <div><dt>الفريق بالقميص الأبيض</dt><dd id="team-b">—</dd></div>
+        <div><dt>أشخاص بدون تصنيف فريق</dt><dd id="unclassified">—</dd></div>
+        <div><dt>موقع الكرة</dt><dd id="vision-ball">—</dd></div>
+        <div><dt>تغطية رصد الكرة</dt><dd id="vision-coverage">—</dd></div>
+        <div><dt>السيطرة المرئية المقدّرة</dt><dd id="vision-possession">—</dd></div>
+        <div><dt>اللاعب المرتبط بالكرة</dt><dd id="vision-owner">—</dd></div>
+        <div><dt>سبب القرار</dt><dd id="vision-control-reason">—</dd></div>
+        <div><dt>نسبة الوقت المحسوم</dt><dd id="vision-control-coverage">—</dd></div>
+        <div><dt>حصة الداكن / الأبيض من الوقت المحسوم فقط</dt><dd id="vision-control-share">—</dd></div>
+        <div><dt>الأوقات التراكمية</dt><dd id="vision-possession-totals">—</dd></div>
+      </dl>
+      <p class="footnote">تقدير تجريبي للسيطرة القريبة من القدم، وليس نسبة الاستحواذ الرسمية للمباراة. الفجوات لا تُنسب لأي فريق، والأوقات تراكمية من بداية المقطع. تُعرض حصص الفريقين عند توفر 5 ثوانٍ محسومة وتغطية لا تقل عن 50%.</p>
+      <p class="footnote">رقم اللاعب معرّف تتبّع مؤقت، وليس رقم قميصه.</p>
+      <p id="vision-overlay-note" class="footnote"></p>
+      <p id="vision-control-method" class="footnote"></p>
+      <p id="vision-guidance" class="footnote"></p>
+      <p class="footnote">تغطية الرصد تقيس عدد الإطارات التي أبلغ فيها المتتبّع عن موقع للكرة.</p>
+      <p class="footnote">العدّ يخص الأشخاص الظاهرين في الصورة. يظهر موقع الكرة عندما يؤكّده المتتبّع، وتبقى الفجوات «غير معروف».</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

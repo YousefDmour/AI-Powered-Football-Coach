@@ -68,3 +68,43 @@ class TeamSmoother:
 
     def reset(self):
         self.votes.clear()
+
+
+class StableTeamSmoother(TeamSmoother):
+    """Bounded causal label persistence on one track, with conflict rejection."""
+
+    def __init__(self, fps, history=5):
+        super().__init__(history)
+        self.max_age = max(1, round(.3 * fps))
+        self.confirmed = {}
+        self.last_seen = {}
+
+    def update(self, track_id, raw_label, frame_number):
+        if track_id in self.last_seen and frame_number <= self.last_seen[track_id]:
+            raise ValueError('Team observations must increase for each track')
+        if frame_number - self.last_seen.get(track_id, frame_number) > self.max_age:
+            self.votes.pop(track_id, None)
+            self.confirmed.pop(track_id, None)
+        self.last_seen[track_id] = frame_number
+        label = super().update(track_id, raw_label)
+        previous, last = self.confirmed.get(track_id, (None, -self.max_age-1))
+        if raw_label in {'team_a', 'team_b'}:
+            if label == raw_label:
+                self.confirmed[track_id] = (label, frame_number)
+                return label
+            # A conflicting current shirt must not inherit the old team's vote.
+            if raw_label != previous:
+                self.confirmed.pop(track_id, None)
+            return 'unknown'
+        if raw_label != 'unknown':
+            self.confirmed.pop(track_id, None)
+            self.votes[track_id].clear()
+            return raw_label
+        if previous and frame_number-last <= self.max_age:
+            return previous
+        return 'unknown'
+
+    def reset(self):
+        super().reset()
+        self.confirmed.clear()
+        self.last_seen.clear()

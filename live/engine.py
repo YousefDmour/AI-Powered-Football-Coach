@@ -3,7 +3,7 @@
 from collections import Counter, deque
 from copy import deepcopy
 
-from data_layer.player_stats import _successful_pass, _successful_duel
+from data_layer.player_stats import _successful_duel, _successful_interception, _successful_pass
 
 
 def event_clock(event):
@@ -25,8 +25,7 @@ def event_delta(event):
         delta["goals"] = int(outcome == "Goal")
     elif kind == "Interception":
         delta["defensive_actions"] = 1
-        outcome = event.get("interception", {}).get("outcome", {}).get("name")
-        delta["defensive_actions_successful"] = int(outcome not in {"Lost Out", "Lost"})
+        delta["defensive_actions_successful"] = int(_successful_interception(event))
     elif kind == "Duel" and event.get("duel", {}).get("type", {}).get("name") == "Tackle":
         delta["defensive_actions"] = 1
         delta["defensive_actions_successful"] = int(_successful_duel(event))

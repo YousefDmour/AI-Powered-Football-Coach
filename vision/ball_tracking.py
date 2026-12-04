@@ -97,3 +97,160 @@ class BallTrack:
         self.trail.append((int(point[0]),int(point[1])))
         return {'state':'observed','x':point[0],'y':point[1],
                 'confidence':candidate['confidence'],'bbox':candidate['bbox']}
+
+
+class RecentAssociation:
+    """Rank measured detections using paths ending in the current frame."""
+
+    def __init__(self):
+        self.frames = deque(maxlen=4)
+
+    def reset(self):
+        self.frames.clear()
+
+    def update(self, candidates):
+        candidates = [candidate for candidate in candidates if candidate["confidence"] >= .12]
+        self.frames.append(candidates)
+        paths = []
+        for layer in self.frames:
+            new_paths = []
+            for candidate in layer:
+                point = center(candidate["bbox"])
+                weight = candidate["confidence"] - .10 - .12 * candidate["near_person"]
+                best = (weight, (point,))
+                for previous_score, points in paths:
+                    distance = math.dist(points[-1], point)
+                    if distance > 85:
+                        continue
+                    penalty = .16 * distance / 85
+                    if len(points) >= 2:
+                        predicted = tuple(2 * b - a for a, b in zip(points[-2], points[-1]))
+                        penalty += .20 * min(1, math.dist(predicted, point) / 85)
+                    score = previous_score + weight - penalty
+                    if score > best[0]:
+                        best = (score, (*points, point))
+                new_paths.append(best)
+            paths = new_paths
+        ranked = sorted(
+            ((score, candidate) for (score, points), candidate in zip(paths, candidates)
+             if len(points) >= 2 and score >= .30 and candidate["confidence"] >= .12),
+            key=lambda item: item[0], reverse=True,
+        )
+        if ranked and (len(ranked) == 1 or ranked[0][0] - ranked[1][0] >= .08
+                       or math.dist(center(ranked[0][1]["bbox"]), center(ranked[1][1]["bbox"])) <= 20):
+            candidate = ranked[0][1]
+            x, y = center(candidate["bbox"])
+            return dict(state="observed", x=x, y=y, confidence=candidate["confidence"], bbox=candidate["bbox"])
+        return dict(state="unknown", x=None, y=None, confidence=None, bbox=None)
+
+class MultiDetectorAssociation:
+    """Causal primary/large-input/recovery tracks, with explicit measurement origin.
+
+    Every stream advances on every input frame, including when it is not selected.
+    No stale or interpolated coordinate is returned for an empty current frame.
+    """
+
+    def __init__(self, recovery_confidence=.7):
+        if not 0 <= recovery_confidence <= 1:
+            raise ValueError('recovery_confidence must be in [0, 1]')
+        self.recovery_confidence = recovery_confidence
+        self.tracks = [RecentAssociation() for _ in range(3)]
+
+    def reset(self):
+        for track in self.tracks:
+            track.reset()
+
+    def update(self, primary, large_input, recovery):
+        observations = [track.update(candidates) for track, candidates in
+                        zip(self.tracks, (primary, large_input, recovery))]
+        for index, (origin, observation) in enumerate(zip(
+                ('primary', 'large_input', 'recovery'), observations)):
+            if observation['state'] != 'observed':
+                continue
+            if index == 2 and observation['confidence'] < self.recovery_confidence:
+                continue
+            return {**observation, 'origin': origin}
+        return dict(state='unknown', x=None, y=None, confidence=None, bbox=None, origin=None)
+
+class CrossScaleAssociation:
+    """Allow reacquisition when two current-frame scales strongly agree."""
+
+    def __init__(self):
+        self.tracks = [RecentAssociation(), RecentAssociation()]
+
+    def reset(self):
+        for track in self.tracks:
+            track.reset()
+
+    @staticmethod
+    def strongest(candidates):
+        good = sorted((c for c in candidates if c['confidence'] >= .5
+                       and not c['near_person']), key=lambda c: c['confidence'], reverse=True)
+        if not good:
+            return None
+        top = good[0]
+        if any(c['confidence'] >= top['confidence'] - .15
+               and math.dist(center(c['bbox']), center(top['bbox'])) > 20 for c in good[1:]):
+            return None
+        return top
+
+    def update(self, primary, secondary):
+        observations = [track.update(cs) for track, cs in zip(self.tracks, (primary, secondary))]
+        for origin, observation in zip(('primary', 'large_input'), observations):
+            if observation['state'] == 'observed':
+                return {**observation, 'origin': origin}
+        a, b = self.strongest(primary), self.strongest(secondary)
+        if a and b and math.dist(center(a['bbox']), center(b['bbox'])) <= 8:
+            x, y = center(a['bbox'])
+            return dict(state='observed', x=x, y=y, confidence=a['confidence'],
+                        bbox=a['bbox'], origin='cross_scale')
+        return dict(state='unknown', x=None, y=None, confidence=None, bbox=None, origin=None)
+
+
+def valid_closeup_ball(frame, box, confidence):
+    """Large white-ball measurements; no pitch-background requirement for replays."""
+    if not math.isfinite(confidence) or confidence < .55 or len(box) != 4:
+        return False
+    x1, y1, x2, y2 = map(float, box)
+    if not all(map(math.isfinite, (x1, y1, x2, y2))):
+        return False
+    h, w = frame.shape[:2]
+    bw, bh = x2-x1, y2-y1
+    if not (0 <= x1 < x2 <= w and 0 <= y1 < y2 <= h
+            and 36 < min(bw, bh) <= max(bw, bh) <= .12 * min(w, h)
+            and .65 <= bw / bh <= 1.5):
+        return False
+    patch = frame[int(y1):math.ceil(y2), int(x1):math.ceil(x2)]
+    hsv = cv2.cvtColor(patch, cv2.COLOR_BGR2HSV)
+    return float(np.mean((hsv[:, :, 1] <= 100) & (hsv[:, :, 2] >= 155))) >= .20
+
+
+def recover_closeup(primary, secondary):
+    """Require unique, strong, overlapping detections at both current-frame scales.
+
+    Inputs have passed valid_closeup_ball. No temporal extrapolation or possession
+    inference is performed; callers retain any existing normal-field observation.
+    """
+    def unique(candidates):
+        candidates = sorted(candidates, key=lambda c: c['confidence'], reverse=True)
+        if not candidates:
+            return None
+        best = candidates[0]
+        if any(c['confidence'] >= best['confidence'] - .15
+               and math.dist(center(c['bbox']), center(best['bbox'])) > 20
+               for c in candidates[1:]):
+            return None
+        return best
+    a, b = unique(primary), unique(secondary)
+    if not a or not b or min(a['confidence'], b['confidence']) < .55 or max(a['confidence'], b['confidence']) < .70:
+        return None
+    x1, y1, x2, y2 = a['bbox']
+    u1, v1, u2, v2 = b['bbox']
+    intersection = max(0, min(x2, u2)-max(x1, u1)) * max(0, min(y2, v2)-max(y1, v1))
+    union = (x2-x1)*(y2-y1) + (u2-u1)*(v2-v1) - intersection
+    if union <= 0 or intersection / union < .65:
+        return None
+    best = max((a, b), key=lambda c: c['confidence'])
+    x, y = center(best['bbox'])
+    return dict(state='observed', x=x, y=y, confidence=best['confidence'],
+                bbox=best['bbox'], origin='closeup_cross_scale')

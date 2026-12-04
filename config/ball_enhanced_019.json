@@ -1,0 +1,32 @@
+{
+  "schema": "football_ball_profile_v1",
+  "name": "enhanced",
+  "primary": {
+    "path": "outputs/ball_training/pilot_007_medium/training/weights/best.pt",
+    "sha256": "c923fb0fa6a21afdc60c878af34302d7eecba17c1c85d5fe437b26d3b7e5e47a"
+  },
+  "fusion": {
+    "path": "outputs/ball_training/pilot_010_medium_expanded/training/weights/best.pt",
+    "sha256": "9d93ca3c4491eb252f1deed8d28ee23c98d1ada08f7c9b0f0e601aca51208f60"
+  },
+  "auxiliary": {
+    "path": "outputs/ball_training/context_019/detector/training/weights/best.pt",
+    "sha256": "8efd03d1dcce5772d578b94ea0ac3e9c1227abb4e11ec9c74324c32bc7ece4c5"
+  },
+  "classifier": {
+    "path": "outputs/ball_training/context_019/patch/white_only/training/best_one_percent.pt",
+    "sha256": "596f91b3ff6c24893a2dbabff90a15fb7fd22ff0aaf8a0f2be2037c33a3b2c1d"
+  },
+  "patch_config": "config/ball_patch_019.json",
+  "fusion_policy": "demand",
+  "imgsz": 960,
+  "edge_guard": true,
+  "recover_closeups": true,
+  "validation": {
+    "known_correct_additions": 52,
+    "known_new_wrong_centers": 0,
+    "reserved196_correct_gain": 0,
+    "scope": "Known-game short-window regressions; no full-match/global accuracy established"
+  },
+  "limits": "Optional offline profile. Three detectors plus a candidate classifier cost more than standard. Unknown ball positions remain unknown."
+}

@@ -1,0 +1,11 @@
+{
+  "schema": "ball_patch_recovery_018",
+  "primary_sha256": "c923fb0fa6a21afdc60c878af34302d7eecba17c1c85d5fe437b26d3b7e5e47a",
+  "fusion_sha256": "9d93ca3c4491eb252f1deed8d28ee23c98d1ada08f7c9b0f0e601aca51208f60",
+  "checkpoint": "../outputs/ball_training/context_019/patch/white_only/training/best_one_percent.pt",
+  "checkpoint_sha256": "596f91b3ff6c24893a2dbabff90a15fb7fd22ff0aaf8a0f2be2037c33a3b2c1d",
+  "appearance_threshold": 0.9907416701316833,
+  "experiment": "active_patch_019",
+  "variant": "one_percent",
+  "limits": "Known-regression evaluated offline option; additional compute, no live/official-possession claim."
+}
